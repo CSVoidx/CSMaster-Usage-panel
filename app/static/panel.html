@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#061226">
+  <title>CS Master VPN STORE · Usage</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/theme.js"></script>
+</head>
+<body>
+  <canvas id="globe" aria-hidden="true"></canvas>
+  <div class="hud-grid" aria-hidden="true"></div>
+  <div class="scan" aria-hidden="true"></div>
+
+  <div class="shell">
+    <header class="top">
+      <a class="brand" href="/">
+        <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+          <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2d7bff"/><stop offset=".55" stop-color="#12e6b5"/><stop offset="1" stop-color="#3be98a"/></linearGradient></defs>
+          <path d="M24 3l17 6v13c0 11-7.3 19.2-17 23C14.300 41.200 7 33 7 22V9l17-6z" fill="none" stroke="url(#lg)" stroke-width="2.6" stroke-linejoin="round"/>
+          <circle cx="24" cy="23" r="9" fill="none" stroke="url(#lg)" stroke-width="2"/>
+          <path d="M15 23h18M24 14c-4 3-4 15 0 18M24 14c4 3 4 15 0 18" fill="none" stroke="url(#lg)" stroke-width="1.6"/>
+        </svg>
+        <span class="brand-text"><span class="brand-name">CS Master</span><span class="brand-sub">VPN STORE</span></span>
+      </a>
+      <div class="ctrls">
+        <a id="tgBtn" class="ctl tg" href="https://t.me/CSMaster_real" target="_blank" rel="noopener noreferrer" aria-label="Telegram">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4L3 11l5 2 2 6 3-4 5 4L21 4zM8 13l9-6"/></svg><span class="lbl">Telegram</span>
+        </a>
+        <button id="langBtn" class="ctl" type="button" aria-label="Language">සිං</button>
+        <button id="themeBtn" class="ctl" type="button" aria-label="Theme">
+          <svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg>
+          <svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500z"/></svg>
+        </button>
+      </div>
+    </header>
+    <div class="session"><span class="ok">&gt;</span> <span data-t="connected">secure session established</span> <span class="cursor"></span> <span id="serverTag"></span></div>
+
+    <main id="app" aria-live="polite"></main>
+    <footer class="foot">
+      <div class="wordmark sm" role="img" aria-label="CSMASTER" data-text="CSMASTER"></div>
+      <div>© <b>CS Master VPN STORE</b> · read-only</div>
+    </footer>
+  </div>
+
+  <div id="qrModal" class="modal" aria-hidden="true" role="dialog">
+    <div class="qr-card">
+      <div class="qr-title"></div>
+      <div class="qr-sub"></div>
+      <div class="qr-box"></div>
+      <div><button class="btn ghost qr-close" type="button">Close</button></div>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="/assets/js/i18n.js"></script>
+  <script src="/assets/js/qr.js"></script>
+  <script src="/assets/js/common.js"></script>
+  <script src="/assets/js/land.js"></script>
+  <script src="/assets/js/globe.js"></script>
+  <script src="/assets/js/wordmark.js"></script>
+  <script src="/assets/js/panel.js"></script>
+</body>
+</html>

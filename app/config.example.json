@@ -1,0 +1,39 @@
+{
+  "brand": "CS Master VPN STORE",
+  "tagline": "Secure. Fast. Private.",
+  "listen_host": "127.0.0.1",
+  "listen_port": 8088,
+  "public_url": "",
+  "sub_path": "/sub/",
+  "json_path": "/json/",
+  "upstreams": [
+    {
+      "name": "SG-1",
+      "url": "https://127.0.0.1:12096",
+      "sub_path": "/sub/",
+      "json_path": "/json/",
+      "insecure_tls": true,
+      "host_header": ""
+    },
+    {
+      "name": "LK-2",
+      "url": "https://vip1.example.com:2096",
+      "sub_path": "/sub/",
+      "json_path": "/json/",
+      "insecure_tls": true
+    }
+  ],
+  "telegram": "https://t.me/CSMaster_real",
+  "support": "https://t.me/your_username",
+  "notice": "",
+  "cache_seconds": 5,
+  "rate_limit_per_min": 120,
+  "history_days": 45,
+  "tz_offset_minutes": 330,
+  "data_dir": "/var/lib/cs-usage-panel",
+  "tls": {
+    "cert": "/root/cert/fullchain.pem",
+    "key": "/root/cert/privkey.pem",
+    "port": 2096
+  }
+}
