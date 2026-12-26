@@ -7,7 +7,7 @@ GB = 1024 ** 3
 START = time.time()
 USERS = {
     "y019wdcgwczyssnv": dict(up=int(87.8 * 1024 ** 2), down=int(1.44 * GB), total=100 * GB, days=29, name="CS Master-Afrath-Airtel-260"),
-    "hasalzoom123": dict(up=int(209.6 * 1024 ** 2), down=int(5.64 * GB), total=100 * GB, days=29, name="CS Master-Hasal-Mobitel-Zoom-94.16GB\U0001F4CA-29D\u23F3"),
+    "demo12345678": dict(up=int(209.6 * 1024 ** 2), down=int(5.64 * GB), total=100 * GB, days=29, name="CS Master-Demo-Zoom-94.16GB\U0001F4CA-29D\u23F3"),
     "lowdata12345": dict(up=int(8 * GB), down=int(81 * GB), total=100 * GB, days=2, name="CS Master-Kasun-Dialog-100"),
     "expired12345": dict(up=int(2 * GB), down=int(30 * GB), total=50 * GB, days=-3, name="CS Master-Old-User"),
     "unlimited123": dict(up=int(3 * GB), down=int(12 * GB), total=0, days=0, name="CS Master-Unlimited-VIP"),
