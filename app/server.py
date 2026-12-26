@@ -526,21 +526,46 @@ def client_ip():
     )
 
 
-def rate_limited():
+MISS_LIMIT = 40  # unknown subscription IDs per IP per minute (stops ID guessing)
+_misses = {}
+
+
+def _bucket(store, key, limit, now):
+    dq = store.setdefault(key, deque())
+    while dq and now - dq[0] > 60:
+        dq.popleft()
+    return dq, len(dq) >= limit
+
+
+def rate_limited(sub_id=None):
+    """Limit per (visitor IP + subscription), not per IP alone.
+
+    People connected to the same VPN server all reach this panel from the same
+    exit IP, so a per-IP limit locked them out of their own usage page.
+    """
     limit = int(CFG["rate_limit_per_min"])
     if limit <= 0:
         return False
     ip, now = client_ip(), time.time()
     with _hits_lock:
-        dq = _hits.setdefault(ip, deque())
-        while dq and now - dq[0] > 60:
-            dq.popleft()
-        if len(dq) >= limit:
+        dq, full = _bucket(_misses, ip, MISS_LIMIT, now)
+        if full:
+            return True
+        dq, full = _bucket(_hits, (ip, sub_id or ""), max(limit, 120), now)
+        if full:
             return True
         dq.append(now)
         if len(_hits) > 20000:
             _hits.clear()
+        if len(_misses) > 20000:
+            _misses.clear()
     return False
+
+
+def note_miss():
+    ip, now = client_ip(), time.time()
+    with _hits_lock:
+        _misses.setdefault(ip, deque()).append(now)
 
 
 @app.after_request
@@ -595,6 +620,8 @@ RAW_HEADERS = (
 def proxy_raw(kind, sub_id):
     res = lookup(kind, sub_id)
     if res["status"] != 200:
+        if res["status"] == 404:
+            note_miss()
         return Response("Not found", status=404 if res["status"] == 404 else 502, mimetype="text/plain")
     headers = {k: v for k, v in res["headers"].items() if k in RAW_HEADERS}
     resp = Response(res["body"], status=200, headers=headers, mimetype="text/plain")
@@ -606,7 +633,7 @@ def proxy_raw(kind, sub_id):
 def sub_entry(sub_id):
     if not SUB_ID_RE.match(sub_id):
         return Response("Not found", status=404, mimetype="text/plain")
-    if rate_limited():
+    if rate_limited(sub_id):
         return Response("Too many requests", status=429, mimetype="text/plain")
     if wants_page():
         return page("panel.html")
@@ -617,7 +644,7 @@ def sub_entry(sub_id):
 def json_entry(sub_id):
     if not SUB_ID_RE.match(sub_id):
         return Response("Not found", status=404, mimetype="text/plain")
-    if rate_limited():
+    if rate_limited(sub_id):
         return Response("Too many requests", status=429, mimetype="text/plain")
     return proxy_raw("json", sub_id)
 
@@ -641,10 +668,11 @@ def api_config():
 def api_usage(sub_id):
     if not SUB_ID_RE.match(sub_id):
         return jsonify(error="not_found"), 404
-    if rate_limited():
+    if rate_limited(sub_id):
         return jsonify(error="rate_limited"), 429
     res = lookup("sub", sub_id)
     if res["status"] == 404:
+        note_miss()
         return jsonify(error="not_found"), 404
     if res["status"] != 200:
         return jsonify(error="upstream"), 502
@@ -658,7 +686,7 @@ def api_usage(sub_id):
 def api_infra(sub_id):
     if not SUB_ID_RE.match(sub_id):
         return jsonify(error="not_found"), 404
-    if rate_limited():
+    if rate_limited(sub_id):
         return jsonify(error="rate_limited"), 429
     res = lookup("sub", sub_id)
     if res["status"] != 200:
@@ -673,7 +701,7 @@ def api_infra(sub_id):
 def api_live(sub_id):
     if not SUB_ID_RE.match(sub_id):
         return jsonify(error="not_found"), 404
-    if rate_limited():
+    if rate_limited(sub_id):
         return jsonify(error="rate_limited"), 429
     res = lookup("sub", sub_id)
     if res["status"] != 200:
