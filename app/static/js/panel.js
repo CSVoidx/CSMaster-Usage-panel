@@ -11,6 +11,16 @@
   function lang() { return CS_THEME.lang(); }
   function locale() { return lang() === "si" ? "si-LK" : "en-GB"; }
 
+  /* 3x-ui appends the remaining data / days to the client name ("Name-94.16GB-29D").
+     The page shows those numbers itself, so hide the suffix from the displayed name. */
+  var NAME_TAIL = /[\s\-_|·•]*(?:\d+(?:[.,]\d+)?\s*(?:TB|GB|MB|KB|T|G|M)\b|\d+\s*(?:Days?|D|Hrs?|H)\b|∞|unlimited)[\s\u2190-\u2BFF\uFE0F\u200D\u{1F000}-\u{1FFFF}]*$/iu;
+  function cleanName(n) {
+    var s = String(n || ""), prev;
+    try { do { prev = s; s = s.replace(NAME_TAIL, ""); } while (s !== prev && s.length); } catch (e) { return String(n || ""); }
+    s = s.replace(/[\s\-_|·•]+$/, "");
+    return s || String(n || "");
+  }
+
   function load(silent) {
     if (!silent) { state.loading = true; render(); }
     var btn = document.getElementById("refreshBtn");
@@ -111,7 +121,11 @@
         grad("rg-ok", "#2d7bff", "#12e6b5"),
         grad("rg-warn", "#ffb83d", "#ff8a3d"),
         grad("rg-danger", "#ff5470", "#ff2d6f")),
+      h("path", { id: "rg-txt", d: "M100,100 m-112,0 a112,112 0 1,1 224,0 a112,112 0 1,1 -224,0", fill: "none" }),
       h("circle.ring-track", { cx: 100, cy: 100, r: 84 }),
+      h("circle.ring-orbit", { cx: 100, cy: 100, r: 104 }),
+      h("g.ring-txt", h("text", h("textPath", { href: "#rg-txt", textLength: "700", lengthAdjust: "spacing" },
+        "FAST · SECURE · UNLIMITED · FAST · SECURE · UNLIMITED · FAST · SECURE · UNLIMITED · "))),
       h("circle.ring-ticks", { cx: 100, cy: 100, r: 95 }),
       bar);
     requestAnimationFrame(function () {
@@ -135,9 +149,10 @@
     var upPct = d.used > 0 ? Math.round((d.upload / d.used) * 100) : 0;
     var sk = statusKey(d), tn = tone(d);
     return h("section.card.hero",
+      h("div.hero-bg", { "aria-hidden": "true" }), h("i.hero-edge", { "aria-hidden": "true" }),
       h("div.card-label", h("span.tick", "//"), " ", t("dataUsage")),
       h("div.hero-head",
-        h("div.who", h("div.prompt", "$ whoami"), h("h1.name", d.name)),
+        h("div.who", h("div.prompt", "$ whoami"), h("h1.name", cleanName(d.name))),
         h("div.chip.tone-" + tn, h("span.dot"), t("status_" + sk))),
       h("div.hero-body",
         ring(d),
@@ -252,7 +267,7 @@
           var meta = [l.host && l.port ? l.host + ":" + l.port : l.host, l.net, l.sec && l.sec !== "none" ? l.sec : ""].filter(Boolean);
           return h("div.cfg",
             h("span.proto.p-" + l.proto.replace(/[^a-z0-9]/g, ""), l.proto.toUpperCase()),
-            h("div.cfg-main", h("div.cfg-name", l.name || l.host || l.proto),
+            h("div.cfg-main", h("div.cfg-name", cleanName(l.name) || l.host || l.proto),
               h("div.cfg-meta", meta.map(function (m, i) { return h("span" + (i ? ".pill" : ""), m); }))),
             h("div.cfg-act",
               h("button.icon-btn", { type: "button", "aria-label": t("copy"), title: t("copy"), onclick: function () { window.copyText(l.raw); } }, icon("copy")),
@@ -260,6 +275,20 @@
         }))
       : h("p.muted", t("noConfigs"));
     return card("cfgcard", t("configs"), [body, list.length > 1 ? h("div.cfg-foot", copyAllBtn(d, "sm")) : null]);
+  }
+
+  function rulesCard(d) {
+    if (d.rules === false) return null;
+    var I = window.CS_I18N;
+    function block(code, label) {
+      var D = I[code];
+      return h("div.rules-lang", { lang: code },
+        h("div.rules-tag", label),
+        h("ul.rules-list", [1, 2, 3, 4].map(function (n) { return h("li", D["rules_" + n]); })));
+    }
+    return h("section.card.rules",
+      h("div.card-label", h("span.tick", "//"), " ", icon("warn"), " ", I.si.rules_title + " · " + I.en.rules_title),
+      h("div.rules-cols", block("si", "සිංහල"), block("en", "ENGLISH")));
   }
 
   function howto() {
@@ -379,7 +408,7 @@
   }
 
   function render() {
-    document.title = (state.data ? state.data.name + " · " : "") + (state.data ? state.data.brand : "CS Master VPN STORE") + " " + t("title");
+    document.title = (state.data ? cleanName(state.data.name) + " · " : "") + (state.data ? state.data.brand : "CS Master VPN STORE") + " " + t("title");
     app.textContent = "";
     if (state.loading && !state.data) {
       app.appendChild(h("div.skeleton", h("div.sk.big"), h("div.sk"), h("div.sk")));
@@ -394,6 +423,7 @@
     var main = h("div.layout",
       banners(d),
       h("div.top-grid", hero(d), tiles(d)),
+      rulesCard(d),
       h("div.two-grid", insights(d), chart(d)),
       infraCard(),
       subCard(d),
@@ -404,6 +434,15 @@
         h("button#refreshBtn.btn.ghost.sm", { type: "button", onclick: function () { load(true); } }, icon("refresh"), h("span", t("refresh") + " · " + t("updated") + " " + fmtTime(state.at)))),
       footerBits(d));
     app.appendChild(main);
+    if (window.CS_FX) {
+      CS_FX.attach(main.querySelector(".card.hero"));
+      if (!state.counted) {
+        state.counted = true;
+        var cb = main.querySelector(".ring-big"), cu = main.querySelector(".used-num");
+        if (cb) CS_FX.countUp(cb.firstChild, 1300);
+        if (cu) CS_FX.countUp(cu.firstChild, 1300);
+      }
+    }
     var tgb = document.getElementById("tgBtn");
     if (tgb && d.telegram) tgb.setAttribute("href", d.telegram);
     var sv = document.getElementById("serverTag");

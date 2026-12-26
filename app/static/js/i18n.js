@@ -85,7 +85,12 @@ window.CS_I18N = {
     links: "links",
     link: "link",
     server: "Server",
-    protocol: "Protocol"
+    protocol: "Protocol",
+    rules_title: "IMPORTANT RULES",
+    rules_1: "Torrent downloading is strictly not allowed.",
+    rules_2: "If torrenting is detected, your config will be disabled.",
+    rules_3: "A disabled config will not be replaced with another one.",
+    rules_4: "No refund will be given."
   },
   si: {
     title: "භාවිතය",
@@ -172,7 +177,12 @@ window.CS_I18N = {
     links: "ලින්ක්",
     link: "ලින්ක්",
     server: "Server",
-    protocol: "Protocol"
+    protocol: "Protocol",
+    rules_title: "වැදගත් නීති",
+    rules_1: "Torrent download කිරීම සපුරා තහනම්.",
+    rules_2: "Torrent download කරන බව හඳුනාගත්තොත් ඔබේ config එක disable වේ.",
+    rules_3: "Disable වූ config එක වෙනුවට වෙනත් config එකක් ලබා නොදේ.",
+    rules_4: "මුදල් ආපසු ගෙවීමක් (refund) සිදු නොකෙරේ."
   }
 };
 window.t = function (key) {

@@ -5,7 +5,7 @@
   /* h("div.cls#id", {attr:..}, children...) - text is always set via textContent (XSS safe) */
   window.h = function (sel, attrs) {
     var m = /^([a-z0-9]+)((?:[.#][\w-]+)*)$/i.exec(sel) || [sel, sel, ""];
-    var ns = /^(svg|path|circle|rect|g|defs|lineargradient|stop|line|text|title|polyline)$/i.test(m[1]);
+    var ns = /^(svg|path|circle|rect|g|defs|lineargradient|stop|line|text|title|polyline|textpath)$/i.test(m[1]);
     var el = ns ? document.createElementNS("http://www.w3.org/2000/svg", m[1]) : document.createElement(m[1]);
     (m[2].match(/[.#][\w-]+/g) || []).forEach(function (p) {
       if (p[0] === ".") el.classList.add(p.slice(1)); else el.id = p.slice(1);

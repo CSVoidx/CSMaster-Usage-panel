@@ -26,6 +26,7 @@
   "telegram": "https://t.me/CSMaster_real",
   "support": "https://t.me/your_username",
   "notice": "",
+  "rules_enabled": true,
   "cache_seconds": 5,
   "rate_limit_per_min": 120,
   "history_days": 45,

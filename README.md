@@ -68,3 +68,7 @@ Config file: `/etc/cs-usage-panel/config.json` (brand, telegram link, notice ban
 ---
 
 Made by **CS MASTER** · Telegram: https://t.me/CSMaster_real
+
+## Rules card
+
+The page shows an "Important rules" card (no torrenting, disabled config is not replaced, no refund) in Sinhala and English. To hide it, set `"rules_enabled": false` in `/etc/cs-usage-panel/config.json` and run `cs-panel restart`. The wording is in `app/static/js/i18n.js` (`rules_1` ... `rules_4`).
