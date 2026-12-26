@@ -13,11 +13,11 @@
 
   /* 3x-ui appends the remaining data / days to the client name ("Name-94.16GB-29D").
      The page shows those numbers itself, so hide the suffix from the displayed name. */
-  var NAME_TAIL = /[\s\-_|·•]*(?:\d+(?:[.,]\d+)?\s*(?:TB|GB|MB|KB|T|G|M)\b|\d+\s*(?:Days?|D|Hrs?|H)\b|∞|unlimited)[\s\u2190-\u2BFF\uFE0F\u200D\u{1F000}-\u{1FFFF}]*$/iu;
+  var NAME_TAIL = /[\s\-_|·•,.;:]*(?:\d+(?:[.,]\d+)?\s*(?:TB|GB|MB|KB|T|G|M)\b|\d+\s*(?:Days?|D|Hrs?|H)\b|∞|unlimited)[\s\u2190-\u2BFF\uFE0F\u200D\u{1F000}-\u{1FFFF},.;:!]*$/iu;
   function cleanName(n) {
     var s = String(n || ""), prev;
     try { do { prev = s; s = s.replace(NAME_TAIL, ""); } while (s !== prev && s.length); } catch (e) { return String(n || ""); }
-    s = s.replace(/[\s\-_|·•]+$/, "");
+    s = s.replace(/[\s\-_|·•,.;:]+$/, "");
     return s || String(n || "");
   }
 

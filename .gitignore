@@ -1,6 +1,0 @@
-__pycache__/
-*.pyc
-venv/
-app/data/
-app/config.json
-*.db
