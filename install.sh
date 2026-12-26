@@ -775,36 +775,108 @@ do_install_redirect() {
   summary_redirect
 }
 
+# remove every nat REDIRECT rule that belongs to this panel (matched by its private port)
+purge_nat_rules() {
+  local ipt chain line rule port dport tp match
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    for chain in PREROUTING OUTPUT; do
+      while IFS= read -r line; do
+        case "$line" in -A*REDIRECT*) ;; *) continue ;; esac
+        match=0
+        tp="$(printf '%s' "$line" | sed -n 's/.*--to-ports \([0-9]*\).*/\1/p')"
+        dport="$(printf '%s' "$line" | sed -n 's/.*--dport \([0-9]*\).*/\1/p')"
+        for port in "$@"; do [ -n "$port" ] && [ "$tp" = "$port" ] && match=1; done
+        # our scheme: public port X -> private port X+10000 (or the next free one)
+        if [ -n "$tp" ] && [ -n "$dport" ] && [ "$tp" -ge $((dport + 10000)) ] && [ "$tp" -le $((dport + 10100)) ]; then match=1; fi
+        [ "$match" = 1 ] || continue
+        rule="${line/-A /-D }"
+        # shellcheck disable=SC2086
+        "$ipt" -w -t nat $rule >/dev/null 2>&1 || true
+      done < <("$ipt" -w -t nat -S "$chain" 2>/dev/null || true)
+    done
+  done
+}
+
 do_uninstall() {
   need_root
+  # run from a temporary copy: this script lives in the folder that is about to be deleted
+  case "$0" in
+    "$APP_DIR"/*)
+      if [ "${CSP_UNINSTALL_COPY:-}" != "1" ] && [ -r "$0" ]; then
+        local tmp; tmp="$(mktemp /tmp/cs-panel-uninstall.XXXXXX)"; cp "$0" "$tmp"
+        CSP_UNINSTALL_COPY=1 exec bash "$tmp" uninstall
+      fi ;;
+  esac
+  [ "${CSP_UNINSTALL_COPY:-}" = "1" ] && trap 'rm -f "$0"' EXIT
   warn "This removes the panel and its services and gives the subscription port back to 3x-ui."
   [ "${CSP_YES:-0}" = "1" ] || yesno "Continue?" "n" || exit 0
-  if [ -f "$ENV_FILE" ]; then . "$ENV_FILE"; fi
-  systemctl disable --now "$REDIRECT_SERVICE" >/dev/null 2>&1 || true
-  if [ -x "$APP_DIR/redirect.sh" ] && [ -n "${CSP_REDIR_PORT:-}" ] && [ -f "$CONF_DIR/config.json" ]; then
-    # make sure the rule is gone even if the unit file was already deleted
-    xp="$(python3 -c 'import json,re,sys;u=json.load(open(sys.argv[1]))["upstreams"][0]["url"];print(u.rsplit(":",1)[1])' "$CONF_DIR/config.json" 2>/dev/null || true)"
-    [ -n "$xp" ] && "$APP_DIR/redirect.sh" del "$xp" "$CSP_REDIR_PORT" || true
+  if [ -f "$ENV_FILE" ]; then . "$ENV_FILE" || true; fi
+
+  # 1. stop every unit, one by one (a missing unit must not stop the others)
+  local u
+  for u in "$REDIRECT_SERVICE" "$TLS_SERVICE" "$SERVICE"; do
+    systemctl stop "$u" >/dev/null 2>&1 || true
+    systemctl disable "$u" >/dev/null 2>&1 || true
+  done
+
+  # 2. take the redirect rules away (by saved port, by unit file, and by our port scheme)
+  local ports="${CSP_REDIR_PORT:-}" p
+  p="$(sed -n 's/.*redirect.sh add [0-9]* \([0-9]*\).*/\1/p' "/etc/systemd/system/${REDIRECT_SERVICE}.service" 2>/dev/null | head -1 || true)"
+  [ -n "$p" ] && ports="$ports $p"
+  if [ -x "$APP_DIR/redirect.sh" ] && [ -f "$CONF_DIR/config.json" ] && [ -n "${CSP_REDIR_PORT:-}" ]; then
+    local xp
+    xp="$(python3 -c 'import json,sys;u=json.load(open(sys.argv[1]))["upstreams"][0]["url"];print(u.rsplit(":",1)[1])' "$CONF_DIR/config.json" 2>/dev/null || true)"
+    [ -n "$xp" ] && "$APP_DIR/redirect.sh" del "$xp" "$CSP_REDIR_PORT" >/dev/null 2>&1 || true
   fi
+  # shellcheck disable=SC2086
+  purge_nat_rules $ports
+
   case "${CSP_FW:-}" in
     ufw) ufw delete allow "${CSP_REDIR_PORT}/tcp" >/dev/null 2>&1 || true ;;
-    firewalld) firewall-cmd --permanent --remove-port="${CSP_REDIR_PORT}/tcp" >/dev/null 2>&1 && firewall-cmd --reload >/dev/null 2>&1 || true ;;
+    firewalld) { firewall-cmd --permanent --remove-port="${CSP_REDIR_PORT}/tcp" >/dev/null 2>&1 && firewall-cmd --reload >/dev/null 2>&1; } || true ;;
   esac
+
+  # 3. give 3x-ui its original settings back (only if an old v2.0 install changed them)
   if [ -f "$STATE_FILE" ] && [ -f "$APP_DIR/app/xui_tool.py" ]; then
     say "Restoring the 3x-ui subscription settings (changed by an earlier version)..."
-    systemctl stop "$SERVICE" "$TLS_SERVICE" >/dev/null 2>&1 || true
     systemctl stop x-ui >/dev/null 2>&1 || true
     XUI_TOOL restore --db "$XUI_DB" --state "$STATE_FILE" || warn "Could not restore automatically. A copy of your database is next to $XUI_DB (x-ui.db.cs-backup-*)."
     systemctl start x-ui >/dev/null 2>&1 || true
   fi
-  systemctl disable --now "$SERVICE" "$TLS_SERVICE" >/dev/null 2>&1 || true
+
+  # 4. make sure nothing of ours is still running, then delete the files
+  pkill -u "$SVC_USER" >/dev/null 2>&1 || true
+  pkill -f "$APP_DIR/app/" >/dev/null 2>&1 || true
+  sleep 1
+  pkill -9 -u "$SVC_USER" >/dev/null 2>&1 || true
   rm -f "/etc/systemd/system/${SERVICE}.service" "/etc/systemd/system/${TLS_SERVICE}.service" \
         "/etc/systemd/system/${REDIRECT_SERVICE}.service" /usr/local/bin/cs-panel /etc/caddy/cs-usage-panel.caddy
-  if [ -f /etc/caddy/Caddyfile ]; then sed -i '/cs-usage-panel.caddy/d' /etc/caddy/Caddyfile; systemctl reload caddy >/dev/null 2>&1 || true; fi
-  systemctl daemon-reload || true
+  rm -f /etc/systemd/system/multi-user.target.wants/{"${SERVICE}","${TLS_SERVICE}","${REDIRECT_SERVICE}"}.service 2>/dev/null || true
+  if [ -f /etc/caddy/Caddyfile ]; then sed -i '/cs-usage-panel.caddy/d' /etc/caddy/Caddyfile || true; systemctl reload caddy >/dev/null 2>&1 || true; fi
+  systemctl daemon-reload >/dev/null 2>&1 || true
+  systemctl reset-failed >/dev/null 2>&1 || true
   rm -rf "$APP_DIR" "$CONF_DIR" "$DATA_DIR"
-  id "$SVC_USER" >/dev/null 2>&1 && userdel "$SVC_USER" || true
-  ok "Removed. Your 3x-ui works exactly as before."
+  if id "$SVC_USER" >/dev/null 2>&1; then userdel "$SVC_USER" >/dev/null 2>&1 || true; fi
+  hash -r 2>/dev/null || true
+
+  # 5. check the result honestly
+  local left=0 ipt line
+  for u in "$REDIRECT_SERVICE" "$TLS_SERVICE" "$SERVICE"; do
+    if systemctl is-active --quiet "$u" 2>/dev/null || [ -f "/etc/systemd/system/${u}.service" ]; then warn "Still present: service $u"; left=1; fi
+  done
+  for line in "$APP_DIR" "$CONF_DIR" "$DATA_DIR" /usr/local/bin/cs-panel; do
+    [ -e "$line" ] && { warn "Still present: $line"; left=1; }
+  done
+  id "$SVC_USER" >/dev/null 2>&1 && { warn "Still present: user $SVC_USER"; left=1; }
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    line="$("$ipt" -w -t nat -S 2>/dev/null | grep -E -- '-A (PREROUTING|OUTPUT) .*REDIRECT' | grep -E -- '--to-ports 1[0-9]{4}' || true)"
+    [ -n "$line" ] && { warn "A port redirect rule is still there (check: $ipt -t nat -S | grep REDIRECT):"; printf '%s\n' "$line"; left=1; }
+  done
+  if (exec 3<>/dev/tcp/127.0.0.1/8088) 2>/dev/null; then warn "Something still answers on 127.0.0.1:8088 (check: ss -ltnp | grep 8088)"; left=1; fi
+  if [ "$left" = 0 ]; then ok "Removed completely. Your 3x-ui works exactly as before."
+  else warn "Removed, but the items above are still there. Send me this output."; fi
 }
 
 do_install_advanced() {
