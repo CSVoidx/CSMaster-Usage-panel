@@ -34,6 +34,8 @@ and adds one firewall (nat) rule that sends the subscription port to the panel. 
 - the same link in a **VPN app** returns the normal subscription (unchanged)
 - works behind Cloudflare orange cloud exactly like 3x-ui does; the panel uses 3x-ui's own certificate
 
+Traffic created on the server itself (for example a client connected to this server's VPN who opens the same server's subscription link) is redirected too, so the panel also loads for them.
+
 ## Remove it (one command)
 
 ```bash

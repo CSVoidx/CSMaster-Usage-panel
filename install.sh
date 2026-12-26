@@ -671,19 +671,29 @@ setup_redirect_unit() {
   [ "$TEST" = "1" ] && return 0
   cat > "$APP_DIR/redirect.sh" <<'EOF'
 #!/bin/sh
-# redirect.sh add|del PUBLIC_PORT PANEL_PORT  - sends incoming TCP PUBLIC_PORT to the panel (nat table)
+# redirect.sh add|del PUBLIC_PORT PANEL_PORT  - sends TCP PUBLIC_PORT to the panel (nat table)
+#  PREROUTING: visitors coming in from outside
+#  OUTPUT:     traffic created on this server itself, e.g. a VPN client that is connected
+#              to this server and opens this server's own subscription link
 act="$1"; from="$2"; to="$3"
 rc=0
 for ipt in iptables ip6tables; do
   command -v "$ipt" >/dev/null 2>&1 || continue
+  if [ "$ipt" = ip6tables ]; then lo="::1/128"; else lo="127.0.0.0/8"; fi
   case "$act" in
     add)
       "$ipt" -w -t nat -C PREROUTING -p tcp --dport "$from" -j REDIRECT --to-ports "$to" 2>/dev/null \
         || "$ipt" -w -t nat -A PREROUTING -p tcp --dport "$from" -j REDIRECT --to-ports "$to" \
-        || { [ "$ipt" = iptables ] && rc=1; } ;;
+        || { [ "$ipt" = iptables ] && rc=1; }
+      # best effort: never fail the install because of this one
+      "$ipt" -w -t nat -C OUTPUT -p tcp --dport "$from" -m addrtype --dst-type LOCAL ! -d "$lo" -j REDIRECT --to-ports "$to" 2>/dev/null \
+        || "$ipt" -w -t nat -A OUTPUT -p tcp --dport "$from" -m addrtype --dst-type LOCAL ! -d "$lo" -j REDIRECT --to-ports "$to" 2>/dev/null || true ;;
     del)
       while "$ipt" -w -t nat -C PREROUTING -p tcp --dport "$from" -j REDIRECT --to-ports "$to" 2>/dev/null; do
         "$ipt" -w -t nat -D PREROUTING -p tcp --dport "$from" -j REDIRECT --to-ports "$to" || break
+      done
+      while "$ipt" -w -t nat -C OUTPUT -p tcp --dport "$from" -m addrtype --dst-type LOCAL ! -d "$lo" -j REDIRECT --to-ports "$to" 2>/dev/null; do
+        "$ipt" -w -t nat -D OUTPUT -p tcp --dport "$from" -m addrtype --dst-type LOCAL ! -d "$lo" -j REDIRECT --to-ports "$to" || break
       done ;;
   esac
 done
